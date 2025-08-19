@@ -4,6 +4,7 @@ import base64
 import datetime
 from django.http import JsonResponse, HttpResponse
 from django.views.decorators.csrf import csrf_exempt
+from django.views.decorators.http import require_POST
 from django.conf import settings
 from .models import User
 
@@ -125,10 +126,15 @@ def initiate_payment(request):
 
 
 @csrf_exempt
+@require_POST  # Ensure only POST requests are allowed
 def mpesa_callback(request):
-    data = json.loads(request.body)
-    result_code = data["Body"]["stkCallback"]["ResultCode"]
-    result_desc = data["Body"]["stkCallback"]["ResultDesc"]
+    try:
+        data = json.loads(request.body)  # Attempt to parse JSON
+    except json.JSONDecodeError:
+        return JsonResponse({"error": "Invalid JSON payload"}, status=400)
+
+    result_code = data.get("Body", {}).get("stkCallback", {}).get("ResultCode")
+    result_desc = data.get("Body", {}).get("stkCallback", {}).get("ResultDesc")
 
     if result_code == 0:  # Payment successful
         try:
